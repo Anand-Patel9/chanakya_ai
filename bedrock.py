@@ -38,8 +38,13 @@ def ask(prompt, system=None, max_tokens=2000):
         kwargs["system"] = [{"text": system}]
 
     try:
-        resp = get_client().converse(**kwargs)
-        return resp["output"]["message"]["content"][0]["text"]
+                
+                resp = get_client().converse(**kwargs)
+                blocks = resp["output"]["message"]["content"]
+                parts = [b["text"] for b in blocks if "text" in b]
+                if not parts:
+                    raise RuntimeError(f"No text in response. Stop reason: {resp.get('stopReason')}")
+                return "\n".join(parts)
     except ClientError as e:
         code = e.response.get("Error", {}).get("Code", "Unknown")
         raise RuntimeError(f"Bedrock call failed [{code}]: {e}") from e
