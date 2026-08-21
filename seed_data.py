@@ -2,11 +2,16 @@
 Chanakya AI - Agent 1
 A3: Synthetic AMC data (funds + holdings).
 
-Deliberately seeded so that:
-  - Chanakya Bluechip Equity Fund   -> TER 2.65%  CLEAR BREACH (cap 2.25%)
-  - Chanakya Midcap Opportunities   -> TER 2.24%  BORDERLINE (just inside)
-  - remaining three                 -> comfortably compliant
-Also seeds one sector-concentration breach for a second demo scenario.
+The fields here were chosen AFTER seeing what the ingested circulars
+actually regulate: NFO deployment timelines, NFO open period, portfolio
+overlap between Value and Contra funds, and TER.
+
+Deliberate breaches seeded for the demo:
+  Bluechip  - 45 days since allotment, only 72% deployed -> breaches the
+              30-business-day NFO deployment rule (circular clause 2(b))
+  Nifty 50  - NFO stayed open 18 days -> breaches the 15-day cap (clause 1.7.1)
+  Bluechip  - TER 2.65% -> breaches the 2.25% equity cap
+  Value/Contra pair - high holdings overlap -> tests the 50% overlap rule
 
 Run:
     python seed_data.py
@@ -18,18 +23,33 @@ from faker import Faker
 from db import get_conn, init_db, log
 
 fake = Faker("en_IN")
-random.seed(42)   # reproducible demo - important when you're pitching live
+random.seed(42)   # reproducible - you do not want surprise numbers on stage
 
 SECTORS = ["Banking & Finance", "IT", "Pharma", "FMCG", "Auto",
            "Energy", "Metals", "Infrastructure"]
 
-# (scheme_name, category, aum_crore, ter_pct)  -- TER is the demo lever
+# name, category, sub_category, aum_crore, ter_pct,
+#   days_since_allotment, deployment_pct, nfo_open_days
 FUNDS = [
-    ("Chanakya Bluechip Equity Fund",   "Equity", 4200.0, 2.65),  # BREACH
-    ("Chanakya Midcap Opportunities",   "Equity", 1850.0, 2.24),  # borderline
-    ("Chanakya Balanced Advantage",     "Hybrid", 3100.0, 1.95),  # ok
-    ("Chanakya Short Duration Debt",    "Debt",   2400.0, 1.10),  # ok
-    ("Chanakya Nifty 50 Index Fund",    "Equity",  900.0, 0.35),  # ok
+    ("Chanakya Bluechip Equity Fund", "Equity", "Large Cap", 4200.0, 2.65,  45,  72.0, 12),
+    ("Chanakya Midcap Opportunities", "Equity", "Mid Cap",   1850.0, 2.24,  28,  96.0, 10),
+    ("Chanakya Value Fund",           "Equity", "Value",     3100.0, 1.95, 120, 100.0, 14),
+    ("Chanakya Contra Fund",          "Equity", "Contra",    2400.0, 1.85, 140, 100.0, 13),
+    ("Chanakya Nifty 50 Index Fund",  "Equity", "Index",      900.0, 0.35, 200, 100.0, 18),
+]
+
+# A shared stock universe so Value and Contra genuinely overlap.
+SHARED_STOCKS = [
+    ("HDFC Bank Ltd", "Banking & Finance"),
+    ("ICICI Bank Ltd", "Banking & Finance"),
+    ("Infosys Ltd", "IT"),
+    ("Tata Consultancy Services", "IT"),
+    ("Sun Pharmaceutical Ltd", "Pharma"),
+    ("Hindustan Unilever Ltd", "FMCG"),
+    ("Maruti Suzuki India Ltd", "Auto"),
+    ("Reliance Industries Ltd", "Energy"),
+    ("Tata Steel Ltd", "Metals"),
+    ("Larsen & Toubro Ltd", "Infrastructure"),
 ]
 
 
@@ -39,15 +59,19 @@ def seed_funds():
     c.execute("DELETE FROM holdings")
     c.execute("DELETE FROM funds")
 
-    for i, (name, cat, aum, ter) in enumerate(FUNDS, start=1):
+    for i, (name, cat, sub, aum, ter, days, deploy, nfo_days) in enumerate(FUNDS, start=1):
         code = f"CHK{1000 + i}"
         nav = round(random.uniform(18, 240), 4)
         inception = (date.today() - timedelta(days=random.randint(400, 2600))).isoformat()
+        allotment = (date.today() - timedelta(days=days)).isoformat()
         c.execute(
             """INSERT INTO funds
-               (scheme_name, scheme_code, category, aum_crore, ter_pct, nav, inception)
-               VALUES (?,?,?,?,?,?,?)""",
-            (name, code, cat, aum, ter, nav, inception),
+               (scheme_name, scheme_code, category, sub_category, aum_crore,
+                ter_pct, nav, inception, nfo_allotment_date,
+                days_since_allotment, deployment_pct, nfo_open_days)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (name, code, cat, sub, aum, ter, nav, inception,
+             allotment, days, deploy, nfo_days),
         )
 
     conn.commit()
@@ -56,43 +80,65 @@ def seed_funds():
 
 
 def seed_holdings():
-    """Build holdings that sum to ~100% per fund.
+    """Holdings sum to ~100% per fund.
 
-    Fund 1 also gets a deliberate single-sector overweight (Banking ~38%)
-    so you have a second, non-TER breach available if time allows.
+    Value (id 3) and Contra (id 4) deliberately share 7 of 10 stocks so the
+    50% portfolio-overlap obligation has something real to detect.
     """
     conn = get_conn()
     c = conn.cursor()
-    funds = c.execute("SELECT id, aum_crore FROM funds").fetchall()
+    funds = c.execute("SELECT id, aum_crore FROM funds ORDER BY id").fetchall()
     today = date.today().isoformat()
 
     for f in funds:
         fund_id, aum = f["id"], f["aum_crore"]
 
         if fund_id == 1:
-            # concentrated book: Banking heavy
-            plan = [("Banking & Finance", 38.0, 5), ("IT", 22.0, 4),
-                    ("Pharma", 15.0, 3), ("FMCG", 13.0, 3), ("Auto", 12.0, 3)]
+            # concentrated book: Banking heavy (38%)
+            plan = [("Banking & Finance", 38.0), ("IT", 22.0), ("Pharma", 15.0),
+                    ("FMCG", 13.0), ("Auto", 12.0)]
+            rows = []
+            for sector, w in plan:
+                n = 3
+                cuts = sorted(random.uniform(0, 1) for _ in range(n - 1))
+                cuts = [0.0] + cuts + [1.0]
+                for j in range(n):
+                    part = round(w * (cuts[j + 1] - cuts[j]), 3) or 0.05
+                    stock = f"{fake.last_name()} {random.choice(['Industries','Ltd','Finance','Motors','Labs'])}"
+                    rows.append((stock, sector, part))
+
+        elif fund_id in (3, 4):
+            # Value and Contra: first 7 stocks shared, last 3 differ
+            picks = SHARED_STOCKS[:7]
+            if fund_id == 3:
+                picks = picks + SHARED_STOCKS[7:10]
+            else:
+                picks = picks + [("Bajaj Finance Ltd", "Banking & Finance"),
+                                 ("Wipro Ltd", "IT"),
+                                 ("Cipla Ltd", "Pharma")]
+            each = round(100.0 / len(picks), 3)
+            rows = [(s, sec, each) for s, sec in picks]
+
         else:
             picked = random.sample(SECTORS, 5)
             weights = [26.0, 22.0, 20.0, 18.0, 14.0]
-            plan = [(s, w, random.randint(3, 5)) for s, w in zip(picked, weights)]
+            rows = []
+            for sector, w in zip(picked, weights):
+                n = random.randint(2, 4)
+                cuts = sorted(random.uniform(0, 1) for _ in range(n - 1))
+                cuts = [0.0] + cuts + [1.0]
+                for j in range(n):
+                    part = round(w * (cuts[j + 1] - cuts[j]), 3) or 0.05
+                    stock = f"{fake.last_name()} {random.choice(['Industries','Ltd','Finance','Motors','Labs'])}"
+                    rows.append((stock, sector, part))
 
-        for sector, sector_weight, n in plan:
-            # split the sector weight across n stocks
-            cuts = sorted(random.uniform(0, 1) for _ in range(n - 1))
-            cuts = [0.0] + cuts + [1.0]
-            for j in range(n):
-                w = round(sector_weight * (cuts[j + 1] - cuts[j]), 3)
-                if w <= 0.05:
-                    w = 0.05
-                stock = f"{fake.last_name()} {random.choice(['Industries','Ltd','Finance','Motors','Labs'])}"
-                c.execute(
-                    """INSERT INTO holdings
-                       (fund_id, stock_name, sector, weight_pct, market_value, as_of_date)
-                       VALUES (?,?,?,?,?,?)""",
-                    (fund_id, stock, sector, w, round(aum * w / 100, 2), today),
-                )
+        for stock, sector, w in rows:
+            c.execute(
+                """INSERT INTO holdings
+                   (fund_id, stock_name, sector, weight_pct, market_value, as_of_date)
+                   VALUES (?,?,?,?,?,?)""",
+                (fund_id, stock, sector, w, round(aum * w / 100, 2), today),
+            )
 
     conn.commit()
     conn.close()
@@ -107,12 +153,23 @@ if __name__ == "__main__":
         f"created {len(FUNDS)} funds with holdings",
         "Deterministic seed (42) for reproducible demo")
 
-    # quick verification
     conn = get_conn()
     print("\n--- Funds ---")
-    for r in conn.execute("SELECT scheme_name, category, aum_crore, ter_pct FROM funds"):
-        print(f"  {r['scheme_name']:35s} {r['category']:7s} "
-              f"AUM {r['aum_crore']:8.1f} cr   TER {r['ter_pct']:.2f}%")
+    q = """SELECT scheme_name, sub_category, aum_crore, ter_pct,
+                  days_since_allotment, deployment_pct, nfo_open_days FROM funds"""
+    for r in conn.execute(q):
+        print(f"  {r['scheme_name']:32s} {r['sub_category']:10s} "
+              f"TER {r['ter_pct']:.2f}%  "
+              f"{r['days_since_allotment']:3d}d since allot  "
+              f"{r['deployment_pct']:5.1f}% deployed  "
+              f"NFO {r['nfo_open_days']:2d}d")
+
+    print("\n--- Value / Contra overlap ---")
+    v = {r["stock_name"] for r in conn.execute("SELECT stock_name FROM holdings WHERE fund_id=3")}
+    ct = {r["stock_name"] for r in conn.execute("SELECT stock_name FROM holdings WHERE fund_id=4")}
+    common = v & ct
+    print(f"  Value holds {len(v)}, Contra holds {len(ct)}, common: {len(common)}")
+    print(f"  overlap = {round(100*len(common)/max(len(v),1),1)}%")
 
     print("\n--- Sector concentration (Fund 1) ---")
     q = """SELECT sector, ROUND(SUM(weight_pct),2) AS w

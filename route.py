@@ -29,8 +29,15 @@ would require data or judgement the system does not have, route to human review
 rather than pretending it can be automated.
 
 The system currently holds this fund data and nothing else:
-  funds:    scheme_name, category (Equity/Debt/Hybrid), aum_crore, ter_pct, nav
+  funds:    scheme_name, category (Equity/Debt/Hybrid), sub_category
+            (Large Cap/Mid Cap/Value/Contra/Index), aum_crore, ter_pct, nav,
+            nfo_allotment_date, days_since_allotment, deployment_pct,
+            nfo_open_days
   holdings: fund_id, stock_name, sector, weight_pct, market_value
+
+Note: days_since_allotment and deployment_pct together let you test NFO
+deployment-timeline obligations. nfo_open_days lets you test NFO period limits.
+holdings.stock_name across two fund_ids lets you compute portfolio overlap.
 
 If an obligation cannot be tested using ONLY those fields, it is not executable."""
 
@@ -44,7 +51,8 @@ Applies to : {applies_to}
 Citation   : {citation}
 
 Available data:
-  funds:    scheme_name, category, aum_crore, ter_pct, nav
+  funds:    scheme_name, category, sub_category, aum_crore, ter_pct, nav,
+            days_since_allotment, deployment_pct, nfo_open_days
   holdings: fund_id, stock_name, sector, weight_pct, market_value
 
 Return JSON with exactly these keys:
@@ -82,8 +90,9 @@ def route_obligation(ob):
 
     conn = get_conn()
     conn.execute(
-        "UPDATE obligations SET type=?, threshold_unit=COALESCE(?, threshold_unit) WHERE id=?",
-        (route_to_type(route), result.get("check_field"), ob["id"]))
+        "UPDATE obligations SET type=?, check_field=?, check_scope=? WHERE id=?",
+        (route_to_type(route), result.get("check_field"),
+         result.get("check_scope"), ob["id"]))
     conn.commit()
     conn.close()
 

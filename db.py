@@ -14,7 +14,7 @@ DB_PATH = "chanakya.db"
 
 def get_conn():
     conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row  # lets you access columns by name
+    conn.row_factory = sqlite3.Row
     return conn
 
 
@@ -34,36 +34,44 @@ def init_db():
     )""")
 
     # ---- 2. Obligations: structured rules extracted from text ------------
-    # This table IS the "regulatory text -> machine-actionable rule" bridge.
     c.execute("""
     CREATE TABLE IF NOT EXISTS obligations (
         id              INTEGER PRIMARY KEY AUTOINCREMENT,
         circular_id     INTEGER,
-        category        TEXT,      -- e.g. 'TER', 'Disclosure', 'KYC'
-        obligation_text TEXT,      -- plain-language statement of the duty
-        type            TEXT,      -- numeric | procedural | ambiguous
-        threshold       REAL,      -- numeric limit, NULL if not numeric
-        threshold_unit  TEXT,      -- e.g. 'percent', 'days', 'INR_crore'
-        comparator      TEXT,      -- e.g. '<=', '>=', '=='
-        entity_type     TEXT,      -- e.g. 'AMC', 'Stockbroker', 'InvIT'
-        citation        TEXT,      -- clause / para reference
+        category        TEXT,
+        obligation_text TEXT,
+        type            TEXT,
+        threshold       REAL,
+        threshold_unit  TEXT,
+        comparator      TEXT,
+        entity_type     TEXT,
+        citation        TEXT,
         deadline        TEXT,
-        severity        TEXT,      -- high | medium | low
+        severity        TEXT,
+        check_field     TEXT,
+        check_scope     TEXT,
         status          TEXT DEFAULT 'pending_review',
         FOREIGN KEY (circular_id) REFERENCES circulars(id)
     )""")
 
     # ---- 3. Funds: synthetic AMC scheme master ---------------------------
+    # Columns chosen to match what the ingested circulars actually regulate:
+    # NFO deployment timelines, NFO open period, sub-category, TER.
     c.execute("""
     CREATE TABLE IF NOT EXISTS funds (
-        id           INTEGER PRIMARY KEY AUTOINCREMENT,
-        scheme_name  TEXT,
-        scheme_code  TEXT,
-        category     TEXT,      -- Equity | Debt | Hybrid
-        aum_crore    REAL,
-        ter_pct      REAL,
-        nav          REAL,
-        inception    TEXT
+        id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+        scheme_name          TEXT,
+        scheme_code          TEXT,
+        category             TEXT,
+        sub_category         TEXT,
+        aum_crore            REAL,
+        ter_pct              REAL,
+        nav                  REAL,
+        inception            TEXT,
+        nfo_allotment_date   TEXT,
+        days_since_allotment INTEGER,
+        deployment_pct       REAL,
+        nfo_open_days        INTEGER
     )""")
 
     # ---- 4. Holdings: what each fund owns --------------------------------
@@ -80,17 +88,16 @@ def init_db():
     )""")
 
     # ---- 5. Audit log: every decision, by agent or human ------------------
-    # The problem statement names auditability twice. This is that answer.
     c.execute("""
     CREATE TABLE IF NOT EXISTS audit_log (
         id            INTEGER PRIMARY KEY AUTOINCREMENT,
         timestamp     TEXT,
-        stage         TEXT,   -- ingest | applicability | extraction | ...
-        actor         TEXT,   -- agent | human
+        stage         TEXT,
+        actor         TEXT,
         input_summary TEXT,
         decision      TEXT,
         reasoning     TEXT,
-        ref_id        INTEGER -- circular_id or obligation_id
+        ref_id        INTEGER
     )""")
 
     # ---- 6. Tasks: procedural obligations become work items --------------
@@ -102,6 +109,23 @@ def init_db():
         owner         TEXT,
         due_date      TEXT,
         status        TEXT DEFAULT 'open',
+        FOREIGN KEY (obligation_id) REFERENCES obligations(id)
+    )""")
+
+    # ---- 7. Breaches: results of executing rules against data ------------
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS breaches (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        obligation_id INTEGER,
+        fund_id       INTEGER,
+        scheme_name   TEXT,
+        observed      REAL,
+        threshold     REAL,
+        comparator    TEXT,
+        unit          TEXT,
+        severity      TEXT,
+        citation      TEXT,
+        detected_at   TEXT,
         FOREIGN KEY (obligation_id) REFERENCES obligations(id)
     )""")
 
