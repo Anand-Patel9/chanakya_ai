@@ -87,13 +87,14 @@ def seed_holdings():
     """
     conn = get_conn()
     c = conn.cursor()
-    funds = c.execute("SELECT id, aum_crore FROM funds ORDER BY id").fetchall()
+    funds = c.execute(
+        "SELECT id, aum_crore, sub_category FROM funds ORDER BY id").fetchall()
     today = date.today().isoformat()
 
     for f in funds:
-        fund_id, aum = f["id"], f["aum_crore"]
+        fund_id, aum, sub = f["id"], f["aum_crore"], f["sub_category"]
 
-        if fund_id == 1:
+        if sub == "Large Cap":
             # concentrated book: Banking heavy (38%)
             plan = [("Banking & Finance", 38.0), ("IT", 22.0), ("Pharma", 15.0),
                     ("FMCG", 13.0), ("Auto", 12.0)]
@@ -107,10 +108,10 @@ def seed_holdings():
                     stock = f"{fake.last_name()} {random.choice(['Industries','Ltd','Finance','Motors','Labs'])}"
                     rows.append((stock, sector, part))
 
-        elif fund_id in (3, 4):
+        elif sub in ("Value", "Contra"):
             # Value and Contra: first 7 stocks shared, last 3 differ
             picks = SHARED_STOCKS[:7]
-            if fund_id == 3:
+            if sub == "Value":
                 picks = picks + SHARED_STOCKS[7:10]
             else:
                 picks = picks + [("Bajaj Finance Ltd", "Banking & Finance"),
@@ -165,15 +166,18 @@ if __name__ == "__main__":
               f"NFO {r['nfo_open_days']:2d}d")
 
     print("\n--- Value / Contra overlap ---")
-    v = {r["stock_name"] for r in conn.execute("SELECT stock_name FROM holdings WHERE fund_id=3")}
-    ct = {r["stock_name"] for r in conn.execute("SELECT stock_name FROM holdings WHERE fund_id=4")}
+    vq = "SELECT stock_name FROM holdings WHERE fund_id=(SELECT id FROM funds WHERE sub_category=?)"
+    v = {r["stock_name"] for r in conn.execute(vq, ("Value",))}
+    ct = {r["stock_name"] for r in conn.execute(vq, ("Contra",))}
     common = v & ct
     print(f"  Value holds {len(v)}, Contra holds {len(ct)}, common: {len(common)}")
     print(f"  overlap = {round(100*len(common)/max(len(v),1),1)}%")
 
     print("\n--- Sector concentration (Fund 1) ---")
     q = """SELECT sector, ROUND(SUM(weight_pct),2) AS w
-           FROM holdings WHERE fund_id=1 GROUP BY sector ORDER BY w DESC"""
+           FROM holdings
+           WHERE fund_id=(SELECT id FROM funds WHERE sub_category='Large Cap')
+           GROUP BY sector ORDER BY w DESC"""
     for r in conn.execute(q):
         print(f"  {r['sector']:20s} {r['w']:6.2f}%")
     conn.close()
