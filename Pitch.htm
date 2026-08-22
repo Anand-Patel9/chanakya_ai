@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chanakya AI — YBP Hackathon Pitch</title>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#101820;        /* deep regulatory navy-black */
+  --paper:#EDE7DA;      /* aged document stock */
+  --paper-2:#E2DACB;
+  --seal:#8C2F26;       /* stamp red — used once, on the breach */
+  --rule:#C0B49E;       /* hairline, like ruled ledger */
+  --slate:#4A5560;
+  --ok:#2F5D50;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:'IBM Plex Sans',sans-serif;
+  display:flex;justify-content:center;padding:14px;
+}
+.slide{
+  width:1420px;min-height:1000px;background:var(--paper);
+  border:1.5px solid var(--ink);padding:26px 30px 20px 30px;
+  position:relative;
+  background-image:
+    repeating-linear-gradient(0deg,transparent,transparent 27px,rgba(16,24,32,.028) 27px,rgba(16,24,32,.028) 28px);
+}
+/* ---------- masthead ---------- */
+.mast{display:flex;justify-content:space-between;align-items:flex-end;
+  border-bottom:2.5px solid var(--ink);padding-bottom:11px;margin-bottom:4px}
+.wordmark{font-family:'Newsreader',serif;font-size:53px;font-weight:700;
+  letter-spacing:-1.4px;line-height:.92}
+.wordmark span{color:var(--seal)}
+.tagline{font-family:'Newsreader',serif;font-style:italic;font-size:17px;
+  color:var(--slate);margin-top:5px}
+.meta{text-align:right;font-family:'IBM Plex Mono',monospace;font-size:10.5px;
+  line-height:1.75;color:var(--slate);text-transform:uppercase;letter-spacing:.7px}
+.meta b{color:var(--ink)}
+.chk{display:inline-block;width:9px;height:9px;border:1.3px solid var(--ink);
+  vertical-align:-1px;margin-right:3px}
+.chk.on{background:var(--seal);border-color:var(--seal)}
+
+/* ---------- the evidence strip: the signature element ---------- */
+.evidence{
+  border:1.5px solid var(--ink);margin:13px 0 14px 0;display:flex;
+  background:var(--paper-2);position:relative;overflow:hidden;
+}
+.ev-lab{writing-mode:vertical-rl;transform:rotate(180deg);
+  background:var(--ink);color:var(--paper);font-family:'IBM Plex Mono',monospace;
+  font-size:9.5px;letter-spacing:2.4px;text-transform:uppercase;
+  display:flex;align-items:center;justify-content:center;padding:0 7px;font-weight:600}
+.chain{display:flex;flex:1;align-items:stretch}
+.link{flex:1;padding:11px 15px;border-right:1px dashed var(--rule);position:relative}
+.link:last-child{border-right:none;background:rgba(140,47,38,.075)}
+.link .k{font-family:'IBM Plex Mono',monospace;font-size:8.7px;letter-spacing:1.3px;
+  text-transform:uppercase;color:var(--slate);margin-bottom:5px}
+.link .v{font-family:'Newsreader',serif;font-size:19px;font-weight:600;line-height:1.15}
+.link .s{font-size:11px;color:var(--slate);margin-top:3px;line-height:1.35}
+.link:last-child .v{color:var(--seal)}
+.arrow{position:absolute;right:-7px;top:50%;transform:translateY(-50%);
+  font-size:14px;color:var(--rule);background:var(--paper-2);z-index:2;padding:1px}
+
+/* ---------- grid ---------- */
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;
+  border-top:1.5px solid var(--ink);border-left:1.5px solid var(--ink)}
+.cell{border-right:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);
+  padding:12px 15px 13px 15px}
+.cell.wide{grid-column:span 2}
+h3{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:1.8px;
+  text-transform:uppercase;color:var(--seal);font-weight:600;margin-bottom:8px;
+  display:flex;align-items:center;gap:7px}
+h3::after{content:'';flex:1;height:1px;background:var(--rule)}
+p{font-size:12.6px;line-height:1.5;margin-bottom:6px}
+p:last-child{margin-bottom:0}
+ul{list-style:none}
+li{font-size:12.4px;line-height:1.48;padding-left:13px;position:relative;margin-bottom:5px}
+li::before{content:'—';position:absolute;left:0;color:var(--rule)}
+b{font-weight:600}
+.q{font-family:'Newsreader',serif;font-style:italic;font-size:12.8px;
+  line-height:1.45;color:var(--slate);border-left:2.5px solid var(--seal);
+  padding-left:10px;margin:7px 0}
+.mono{font-family:'IBM Plex Mono',monospace;font-size:11px}
+
+/* metrics row inside cells */
+.nums{display:flex;gap:14px;margin:8px 0 7px 0}
+.num{flex:1}
+.num .n{font-family:'Newsreader',serif;font-size:30px;font-weight:700;line-height:1}
+.num .l{font-family:'IBM Plex Mono',monospace;font-size:8.5px;letter-spacing:.8px;
+  text-transform:uppercase;color:var(--slate);margin-top:3px;line-height:1.3}
+
+.reg{display:flex;gap:7px;margin-bottom:8px;flex-wrap:wrap}
+.tag{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.9px;
+  border:1.2px solid var(--ink);padding:2.5px 8px;text-transform:uppercase;font-weight:500}
+.tag.live{background:var(--ink);color:var(--paper)}
+
+/* honesty footer */
+.foot{border:1.5px solid var(--ink);border-top:none;padding:10px 15px;
+  display:flex;gap:22px;align-items:flex-start;background:var(--paper-2)}
+.foot .lab{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:1.5px;
+  text-transform:uppercase;color:var(--seal);font-weight:600;white-space:nowrap;padding-top:1px}
+.foot .txt{font-size:11.7px;line-height:1.5}
+@media print{body{padding:0}.slide{border:none}}
+</style>
+</head>
+<body>
+<div class="slide">
+
+  <!-- masthead -->
+  <div class="mast">
+    <div>
+      <div class="wordmark">CHANAKYA <span>AI</span></div>
+      <div class="tagline">Turning regulatory text into operational action.</div>
+    </div>
+    <div class="meta">
+      Anand Patel &nbsp;·&nbsp; solo founder<br>
+      Track <b>Agentic AI in Financial Services</b> · RegTech<br>
+      Intermediary: <b>Asset Management Companies</b><br>
+      Stage <span class="chk on"></span><b>Prototype</b>
+      &nbsp; Commitment <span class="chk on"></span><b>Full-time</b>
+    </div>
+  </div>
+
+  <!-- SIGNATURE: the evidence chain, one real breach, end to end -->
+  <div class="evidence">
+    <div class="ev-lab">One breach · traced</div>
+    <div class="chain">
+      <div class="link"><div class="k">Regulatory text</div>
+        <div class="v">SEBI circular</div>
+        <div class="s">27 Feb 2025 · NFO fund deployment · 6 pages of prose</div>
+        <span class="arrow">→</span></div>
+      <div class="link"><div class="k">Agent extracts</div>
+        <div class="v">Clause 2(b)</div>
+        <div class="s">Machine-readable rule: deploy ≤ 30 business days</div>
+        <span class="arrow">→</span></div>
+      <div class="link"><div class="k">Officer approves</div>
+        <div class="v">Human gate</div>
+        <div class="s">27 approved · 4 rejected as mis-extracted</div>
+        <span class="arrow">→</span></div>
+      <div class="link"><div class="k">Rule executes</div>
+        <div class="v">45 days · 72% deployed</div>
+        <div class="s">Chanakya Bluechip Equity Fund</div>
+        <span class="arrow">→</span></div>
+      <div class="link"><div class="k">Agent escalates</div>
+        <div class="v">IMMEDIATE</div>
+        <div class="s">Notify CCO &amp; Trustees · memo drafted · logged</div></div>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <!-- 1 PROBLEM -->
+    <div class="cell">
+      <h3>01 · Problem</h3>
+      <p><b>Who:</b> Compliance officers at small and mid-tier AMCs — three-person teams covering 25+ schemes, with no room to build tooling.</p>
+      <p><b>Today:</b> One person reads every circular, interprets it, and tracks obligations in spreadsheets. Circular-by-circular, by hand.</p>
+      <div class="nums">
+        <div class="num"><div class="n">748</div><div class="l">pages in the current<br>MF master circular</div></div>
+        <div class="num"><div class="n">2,797</div><div class="l">SEBI circulars<br>on record</div></div>
+        <div class="num"><div class="n">₹10k</div><div class="l">penalty per day<br>of default</div></div>
+      </div>
+      <p class="mono" style="color:var(--slate)">SEBI's own framing: regulation is unstructured text; compliance systems need structured rules. Bridging that is “the core unsolved problem.”</p>
+    </div>
+
+    <!-- 2 SOLUTION -->
+    <div class="cell">
+      <h3>02 · Solution</h3>
+      <p>An agent that reads a circular and decides — <b>four times</b>, each decision logged with its reasoning:</p>
+      <ul>
+        <li><b>Does this apply to us?</b> It rejected an InvIT circular and a commodity-derivatives circular unprompted.</li>
+        <li><b>What does it oblige?</b> Structured rule + clause citation.</li>
+        <li><b>Testable, task, or judgement call?</b> Routes accordingly.</li>
+        <li><b>How serious is this breach?</b> Escalate, schedule, or watch.</li>
+      </ul>
+      <p style="margin-top:7px"><b>Why now:</b> models only became good enough to read regulatory prose reliably in the last two years. <b>Why different:</b> the rules are extracted, not hand-coded — so a new circular needs no engineer.</p>
+    </div>
+
+    <!-- 3 VALIDATION -->
+    <div class="cell">
+      <h3>03 · Validation</h3>
+      <p><b>1 practitioner interview</b> — a fund manager at an AMC, before the build.</p>
+      <div class="q">“Compliance and reporting aren’t two jobs. You detect it, you file it, you tell the client.”</div>
+      <p>It restructured the product: nine agents cut to six, Compliance and Reporting merged, the SID-drafting agent dropped entirely.</p>
+      <p><b>The gap I own:</b> he is front office. My buyer is the Chief Compliance Officer, and I have not yet interviewed one. That conversation is the next thing I need — and the reason I am here.</p>
+    </div>
+
+    <!-- 4 REGULATORY -->
+    <div class="cell wide">
+      <h3>04 · Regulatory requirements &nbsp;—&nbsp; domestic &amp; IFSC</h3>
+      <div class="reg">
+        <span class="tag live">SEBI · built on</span>
+        <span class="tag">IFSCA · next</span>
+        <span class="tag">AMFI</span>
+        <span class="tag">DPDP Act 2023</span>
+        <span class="tag">SEBI CSCRF</span>
+      </div>
+      <p><b>Corpus worked with:</b> SEBI Master Circular for Mutual Funds (20 Mar 2026) plus four circulars — NFO deployment timelines, scheme categorisation, intraday borrowing — and two deliberately irrelevant ones as a control.</p>
+      <p><b>The GIFT City case:</b> mid-tier AMCs setting up IFSCA Fund Management Entities acquire a second regulator without acquiring a second compliance team. Same officer, two rulebooks, two filing calendars. The architecture is regulator-agnostic — IFSCA circulars enter the same pipeline. That is the extension I would build here.</p>
+      <p><b>Risk I take seriously:</b> a wrong interpretation is a regulatory event, not a bug. Hence the human gate — no obligation executes until a compliance officer approves it, and the audit trail records who decided what. In our own run the gate caught four mis-extractions.</p>
+    </div>
+
+    <!-- 5 TEAM -->
+    <div class="cell">
+      <h3>05 · Team–market fit</h3>
+      <p><b>Anand Patel</b> — B.Tech CSE, graduated May 2026. Solo. Full-time.</p>
+      <p>No finance background when I started. I built the domain knowledge deliberately, wrote a 35-page specification for nine agents — then cut it to the two a single person could actually ship.</p>
+      <p><b>Why me:</b> knowing which eight-ninths to cut is the skill this stage rewards. In 22 hours, alone: ten modules, four decision points, a real SEBI corpus, working live.</p>
+      <p><b>Honest gap:</b> What I don't have yet is time inside an AMC compliance function — that's what the residency buys.</p>
+    </div>
+  </div>
+
+  <!-- honesty + why gift, as the closing rule -->
+  <div class="foot">
+    <div class="lab">What is<br>mocked</div>
+    <div class="txt">Fund data is Faker-generated — no real investor or AMC data. Circulars are downloaded manually; a scheduled poller is a day's work and is not the hard part. Extraction accuracy is roughly 90% on thresholds: <b>4 of 31 obligations were mis-extracted and rejected at the human gate.</b> Three of nine agents built. No RTA integration — CAMS/KFintech require formal agreements.</div>
+  </div>
+  <div class="foot" style="border-top:1px dashed var(--rule)">
+    <div class="lab">Why<br>GIFT IFIH</div>
+    <div class="txt">I have the system and no customers. GIFT City is where the AMCs, the compliance officers and IFSCA sit in the same square kilometre. I want mentorship from people who have run a regulated business, introductions that turn one practitioner conversation into ten, and the regulatory guidance to extend this to IFSCA properly rather than guess at it. <b>Built with Claude Sonnet 5 on Amazon Bedrock · ap-south-1 Mumbai.</b></div>
+  </div>
+
+</div>
+</body>
+</html>
